@@ -192,6 +192,7 @@ To reach our goal, the plan is:
 |---|---|
 | [📊 Results in detail](docs/RESULTS.md) | the technical explanation (tokens, fine-tuning, evaluation) and every main chart |
 | [🔬 Step-by-step lab notebook](docs/STAGES.md) | all 6 stages, every experiment, plot and mistake, in order |
+| [Tokenizer benchmark](docs/TOKENIZERS.md) | many tokenizers (trained and open-source pretrained) compared fairly, and how to add your own |
 | [🧪 Evaluation report](docs/eval/README.md) | exact prompts, every AI's answers, all scores |
 | [🧠 Models](docs/MODELS.md) | every model used, its design and its size |
 | [📁 Data card](docs/DATA_CARD.md) | where the data came from and how it was cleaned |
