@@ -8,3 +8,4 @@ data/normalizer/
 data/dialogue/
 data/realworld/
 data/conversations/
+.venv/

@@ -1,5 +1,11 @@
 sentencepiece
 tokenizers
+transformers
+regex
+pyyaml
+protobuf    # lets transformers read SentencePiece tokenizers (mT5)
+tiktoken    # fallback reader for some SentencePiece tokenizers
 matplotlib
 numpy
-torch  # stage 3
+pytest
+torch  # stage 3 (optional; not needed for the tokenizer benchmark)
