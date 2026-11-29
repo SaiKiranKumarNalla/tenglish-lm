@@ -1,0 +1,32 @@
+# Every tokenizer the benchmark knows about. Add a line here and it is available to bench/tokenizers.py
+# (select with --tokenizers id1,id2 ; ids for trained ones are "<key>-<vocab size>").
+#
+# trainable:  trained on the TRAIN split only. `scheme` is the registered builder (default: the key).
+#             scripts: [te] / [latin] limits which text it is trained and tested on (default both).
+#             vocab_sizes: list overrides the sizes in configs/bench.yaml; null means "no vocabulary to size".
+# pretrained: loaded with transformers.AutoTokenizer (tokenizer files only, no model weights).
+#             Gated or unavailable repos are skipped with a message, they never stop the run.
+
+trainable:
+  spm_bpe: {}
+  spm_unigram: {}
+  hf_bpe: {}
+  wordpiece: {}
+  akshara: {vocab_sizes: null, scripts: [te]}   # Telugu-script syllable units (vocabulary = every akshara seen in training)
+  char: {vocab_sizes: null}
+  byte: {vocab_sizes: null}
+
+pretrained:
+  gpt2:        {repo: gpt2}
+  sarvam-1:    {repo: sarvamai/sarvam-1}
+  sarvam-2b:   {repo: sarvamai/sarvam-2b-v0.5}
+  qwen2.5:     {repo: Qwen/Qwen2.5-0.5B}
+  mt5:         {repo: google/mt5-small}
+  xlm-r:       {repo: FacebookAI/xlm-roberta-base}
+  muril:       {repo: google/muril-base-cased}
+  indicbert-v2: {repo: ai4bharat/IndicBERTv2-MLM-only}
+  bloom:       {repo: bigscience/bloom-560m}
+  mistral-7b:  {repo: mistralai/Mistral-7B-v0.1}
+  # Gated repos (need a Hugging Face login with accepted terms); they are skipped when not accessible:
+  llama-3.2:   {repo: meta-llama/Llama-3.2-1B}
+  gemma-2:     {repo: google/gemma-2-2b}

@@ -1,0 +1,25 @@
+# Settings for bench/tokenizers.py. Command-line flags override these.
+
+preprocessors: [identity, phonetic]          # any of: identity, lower, phonetic, morph, phonetic+morph
+views: [te, canon, noisy, human]             # te = Telugu script, canon = canonical romanized,
+                                             # noisy = synthetic romanized, human = real typing (Dakshina)
+renyi_alpha: 2.5
+consistency:
+  n_variants: 8          # spellings generated per probe word
+  max_words: 600         # most frequent test words used as probes
+  seed: 0
+
+modes:
+  public:                # docs/eval/normalization_dakshina300.jsonl + synthetic variants from tlm/romanizer.py
+    vocab_sizes: [500, 1000, 2000]
+    train_fraction: 0.7                      # deterministic split of the 300 sentences (hash of the Telugu text)
+    train_noisy_variants: 12                 # synthetic spellings per train sentence added to the training text
+    seed: 0
+  corpus:                # data/romanized/{train,test}.jsonl (private movie corpus, see Colab notebook)
+    vocab_sizes: [1000, 2000, 4000, 8000, 16000]
+    human_eval: docs/eval/normalization_dakshina300.jsonl   # real human romanization, test only
+    max_train_lines: 200000
+    max_test_lines: 5000
+    seed: 0
+
+sweep_schemes: [spm_bpe, spm_unigram, hf_bpe, wordpiece]    # used for the vocab-size trade-off plot
