@@ -1,223 +1,109 @@
-# tenglish-lm: teaching a small AI to read Telugu typed in English letters
+# tenglish-lm: a tokenizer study for romanized Telugu
 
-> 📚 **A learning project.** It was built to understand, hands-on, how AI language models are made, trained and tested.
-> It's inspired by the **Google DeepMind AI Foundations** course and is for **research and learning only**: not a product, and not
-> linked to any company named here. The trained models are kept private.
+Many Telugu speakers type in English letters ("Tenglish"), and nobody spells the same way: `enti`, `yenti` and `anti` are
+all ఏంటి ("what"). This repo measures how tokenizers, the first step of every language model, cope with that.
 
-![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![Status](https://img.shields.io/badge/status-learning%20project-orange) ![Models](https://img.shields.io/badge/models-private-lightgrey)
+It compares 17 tokenizers (7 schemes trained here, 10 open-source ones from public models) on four views of the same
+sentences: Telugu script, a canonical romanization, synthetic noisy spellings, and real human typing. Any tokenizer can be
+wrapped with a text preprocessor, including this project's **phonetic key**, to see what spelling normalization buys.
 
-![How well each AI reads Tenglish](docs/plots/simple_reading_test.png)
+> Research and learning project. Not a product, not linked to any company named here. The movie corpus and trained
+> language models are private; everything needed for the public benchmark is in the repo.
 
----
+![Tokens per word against spelling consistency](docs/plots/tokbench_public_frontier.png)
 
-## What's the problem?
+## Questions
 
-Lots of people text in Telugu using **English letters**, like this:
+1. How many tokens does each tokenizer spend on a Telugu word, in Telugu script and in English letters?
+2. When the same word is spelled differently, does the tokenizer still produce the same tokens? (spelling consistency)
+3. Does normalizing spellings before tokenizing (the phonetic key) help, and what does it cost?
+4. Does a small tokenizer trained on Tenglish beat large multilingual ones?
 
-> **`enti ra intha late ayyindi?`** → *"Why are you so late, man?"*
+## What is new here
 
-But everyone spells it differently:
+- **A spelling-consistency metric.** For each test word, the benchmark generates realistic spelling variants with a romanizer
+  calibrated on real typing ([tlm/romanizer.py](tlm/romanizer.py)) and scores how much the token sequences overlap. Standard
+  tokenizer metrics (fertility, compression) ignore this, and it is the main problem for romanized Indian languages.
+- **The phonetic key as a pluggable preprocessor.** A few rules (`th`→`t`, `aa`→`a`, `w`→`v`, doubled letters made single, `ye` at the start becomes `e`) that
+  collapse spelling variants before any tokenizer sees them ([tlm/textnorm.py](tlm/textnorm.py)). It can wrap any trained or
+  pretrained tokenizer.
+- **One benchmark for trained and pretrained tokenizers,** on the same four views, with a registry so a new scheme is one
+  function ([docs/TOKENIZERS.md](docs/TOKENIZERS.md)).
 
-> `enti` · `yenti` · `anti` → they all mean **ఏంటి** (*"what"*)
+The phonetic key is lossy: `inta` and `intha` become the same text, so the original spelling cannot be rebuilt from the tokens.
+A tokenizer that is spelling-robust *and* lossless is the open next step (see [Next](#next)).
 
-Computers get confused: to them, those look like three different words.
+## Results so far (public data)
 
-## What did we build?
+From [docs/results/tokbench_public.md](docs/results/tokbench_public.md): 300 real romanized sentences (Dakshina), 205 for
+training and 95 for testing. Fertility is tokens per word on real human typing; consistency is token overlap between spellings
+of one word (1.0 = always identical tokens).
 
-A small AI helper that works in **3 steps**:
+| tokenizer | vocab | Telugu script | Tenglish | Tenglish + phonetic key | consistency | + phonetic key |
+|---|---:|---:|---:|---:|---:|---:|
+| gpt2 | 50k | 21.4 | 3.71 | 3.37 | 0.39 | 0.68 |
+| qwen2.5 | 152k | 11.8 | 3.44 | 3.11 | 0.36 | 0.67 |
+| sarvam-1 | 68k | 2.6 | 4.21 | 3.85 | 0.46 | 0.72 |
+| muril | 197k | 2.2 | 2.72 | 2.53 | 0.24 | 0.61 |
+| indicbert-v2 | 250k | 2.1 | 2.66 | 2.59 | 0.24 | 0.62 |
+| spm_bpe (trained here) | 1k | 3.7 | 3.80 | 3.44 | 0.37 | 0.68 |
+| wordpiece (trained here) | 2k | 3.3 | 3.43 | 3.13 | 0.36 | 0.67 |
 
+What it shows:
+
+- English-centric tokenizers spend 12 to 21 tokens on a Telugu-script word; Indic ones spend 2 to 3. In English letters the gap
+  closes: everyone spends about 3 to 4.
+- Every tokenizer is spelling-fragile: on raw text, two spellings of one word share only 24% to 55% of their subword tokens. Big Indic
+  vocabularies are the most fragile, because they memorise one spelling as a whole token.
+- The phonetic key nearly doubles consistency for every tokenizer and also cuts tokens per word by about 10%.
+- A 1k to 2k vocabulary trained on 205 sentences already matches GPT-2 on Tenglish. These trained numbers are a demo; the run
+  on the full 76-film corpus is next.
+
+More: [quality metrics](docs/results/tokbench_public.md) (chars per token, unknown tokens, round-trip, vocabulary use, Rényi
+efficiency) and plots in [docs/plots/](docs/plots/).
+
+## Try it
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python bench/tokenizers.py --data public          # the full benchmark, a few minutes on a laptop
+python bench/playground.py                        # live playground at http://localhost:8765
+python -m pytest tests/test_tokenizers.py
 ```
-  1. READ            "enti ra intha late?"   →   ఏంటి రా ఇంత లేట్?      (fix the spelling, write it in Telugu)
-  2. THINK & REPLY   ఏంటి రా ఇంత లేట్?      →   "Sorry ra, traffic!"   (answer like a real person would)
-  3. SHOW            the reply in Telugu, or in English letters
+
+The **playground** splits whatever you type with every tokenizer as you type. Type Telugu script and it also makes six realistic
+romanized spellings and counts how many distinct token sequences each tokenizer gives them (1 is perfectly robust).
+
+On the private corpus (Colab: [notebooks/tokenizer_bench_colab.ipynb](notebooks/tokenizer_bench_colab.ipynb)):
+
+```bash
+python bench/tokenizers.py --data corpus          # needs data/romanized/{train,test}.jsonl
+python bench/playground.py --mode corpus
 ```
 
-To learn how people really talk, it studied the **dialogue of 76 Telugu movies**.
+## Repo map
 
-### Which parts are AI, and which are simple code?
-
-| Part | What it does | AI or simple code? |
-|---|---|---|
-| **Spelling normalizer** (step 1) | reads messy English-letter text and writes proper Telugu | 🤖 **AI model**: a neural network trained **from scratch** in this project (7.6 million parameters) |
-| **Reply model** (step 2) | writes the answer | 🤖 **AI model**: *sarvam-1*, an existing open AI (2.5 billion parameters), **fine-tuned** here on movie dialogue |
-| **English detector** (part of step 1) | spots English words like `exam` so they're left alone | 📊 **simple statistics**: counts of letter patterns, not a neural network |
-| **Romanizer** | turns Telugu into English letters in realistic random spellings, to **make practice data** for the normalizer and to show replies in English letters (step 3) | ⚙️ **simple code**: spelling rules plus percentages **counted** from real people's typing |
-| **Phonetic key** | simplifies spellings (`th`→`t`, `aa`→`a`) for experiments | ⚙️ **simple code**: a few replace rules |
-
-**In one sentence:** simple code *makes the practice data*, and the two AI models *learn from it* and do the real work.
-
-## How do we test it? Three simple tests
-
-**🔤 Test 1: the reading test** (like a school spelling test)
-We give the AI 300 sentences typed in English letters by real people. We already know the correct Telugu, so we just count:
-*out of every 10 words, how many did it write correctly?*
-
-**💬 Test 2: the reply matchup** (like a talent show with a referee)
-Two AIs answer the same message. A **referee** (another, strong AI) reads both answers, without knowing who wrote which, and picks the
-better one. We use **two different referees** (Claude and Gemini), and test each one first on easy cases where we know the right answer.
-
-**✅ Test 3: does the reply make sense?** (the strictest test)
-For each reply, a referee answers yes or no: *"Is the whole reply a sensible message a real person would send back?"* Any rambling or going
-off-topic counts as **no**.
-
-The results come in **two tiers**:
-- **Tier 1: did our own training work?** Our small models compared with where they started.
-- **Tier 2: how far are we from the big AIs?** Our models compared with frontier AIs of different sizes and generations.
-
----
-
-## Tier 1: did our own training work?
-
-### 1a. Reading: the spelling normalizer (7.6M) and the romanizer
-
-- The **normalizer** (AI, trained from scratch) gets **6.5 words out of 10** right on real people's typing.
-- The **romanizer** (simple code that makes practice data) produces **76%** of the spellings real people actually use (checked against
-  Google's Dakshina dataset), so the practice data is realistic.
-
-**What that looks like: real examples from the test**
-
-| Typed in English letters | Correct Telugu | Our model wrote | Result |
-|---|---|---|---|
-| `tandri muggurikee samaanangaa aasti ichchi poyaadu` *(the father left his property equally to all three)* | తండ్రి ముగ్గురికీ సమానంగా ఆస్తి ఇచ్చి పోయాడు | తండ్రి ముగ్గురికీ సమానంగా ఆస్తి ఇచ్చి పోయాడు | ✅ every word right |
-| `weekend lo goa trip plan cheddama bro?` | — | వీకెండ్ లో goa ట్రిప్ ప్లాన్ చేద్దామా bro? | ✅ Telugu fixed, English kept |
-| `idi poortigaa nivaasa pradhaanamayina peta` *(this is a fully residential neighbourhood)* | … ప్రధానమయిన **పేట** | … ప్రధానమయిన **పెట్టాను** *("I put")* | ❌ guessed a common movie word instead of "neighbourhood" |
-| `nuvvu eppudu ilaage chestav, naaku chiraku vastundi` *(you always do this, it irritates me)* | … నాకు **చిరాకు** వస్తుంది | … నాకు **చీరకు** వస్తుంది | ❌ "irritation" became "saree" 😄 |
-| `nanna, nenu exam lo fail ayyanu` *(dad, I failed the exam)* | … **ఫెయిల్** అయ్యాను | … **ఫైల్** అయ్యాను | ❌ "fail" became "file" |
-| `asialo muslimlu adhikangaa vunna desaale ekkuva` | **ఆసియా**లో … | **అసియా**లో … | ❌ long "aa" sound missed; typing doesn't show vowel length |
-
-**Typical mistakes:** long vs short vowels (people type `a` for both), similar-sounding words, and borrowed English words. The big AIs
-make fewer of these, but not zero: Claude also wrote వుంటాయి where the answer was ఉంటాయి. All 300 sentences, with every model's
-answer, are in [the evaluation report](docs/eval/normalization_examples.md).
-
-
-### 1b. Replies: our trained model vs the same model before training
-
-Both models are the same 2.5-billion-parameter AI (*sarvam-1*). Ours has **24 million extra parameters trained on movie dialogue**.
-
-| Referee | Ours won | Before training won | Draw |
-|---|---|---|---|
-| Claude (150 movie scenes) | **94** | 4 | 2 |
-| Gemini (150 movie scenes) | **85** | 3 | 12 |
-| Gemini (20 everyday messages) | **95** | 0 | 5 |
-
-**Both referees agree: training made a big difference.** But the strict test shows how far there still is to go:
-
-| Does the whole reply make sense? (referee: Claude) | 20 everyday messages | 150 movie scenes |
-|---|---|---|
-| **Ours** | **5 / 20** | **26 / 150** (17%) |
-| Before training | 0 / 20 | 9 / 150 (6%) |
-| *The real line from the movie* | — | *68 / 150 (45%)* |
-
-**So: better than before, but only about 1 reply in 4 or 5 is fully sensible.**
-
-**Why movie dialogue, and why it's only part of the answer.** Movies are real back-and-forth **conversations**, so every line comes with
-the lines before it: the model always learns *in context*. But look at the last row above: **even the real movie lines make sense as a reply only 45% of
-the time**. Out of the film, subtitles often merge two speakers, jump between scenes, or include songs. So the model partly learned to
-*continue a scene* rather than *answer a message*. The next step fixes exactly this (see "What's next").
-
----
-
-## Tier 2: how far are we from the big AIs?
-
-### Reading
-
-![reading test](docs/plots/simple_reading_test.png)
-
-| Model | Generation | Words right, out of 10 |
-|---|---|---|
-| **Ours** | this project | **6.5** |
-| Claude Haiku | 5.5 (smallest) | 7.9 |
-| Claude Sonnet | 5.5 | 8.2 |
-| Gemini Flash | 3.8 | 8.4 |
-| Claude Opus | 5.5 (largest) | 8.7 |
-| Claude Haiku / Sonnet / Opus | **4.5 (previous generation)** | *not yet measured* |
-
-🎯 **Our goal: 6.9 out of 10**, which is 80% of the best. We're close.
-
-### Replies
-
-![reply matchups](docs/plots/simple_reply_matchups.png)
-
-| Does the whole reply make sense? | 20 everyday messages | 150 movie scenes |
-|---|---|---|
-| Gemini 3.8 Flash *(referee: Claude)* | 20 / 20 | 142 / 150 (95%) |
-| Claude Opus 5.5 *(referee: Gemini)* | 20 / 20 | — |
-| **Ours** *(referee: Claude)* | **5 / 20** | **26 / 150** (17%) |
-
-**The big AIs reply sensibly almost every time; ours rarely does.** That's the gap the next steps target.
-
-**What that looks like: real replies** (English meaning in *italics*)
-
-| Someone says | Our model replied | Claude replied | Verdict |
-|---|---|---|---|
-| `repu movie ki veldama?` *(shall we go to a movie tomorrow?)* | సరే రేయ్ *(sure, man)* | సరే, వెళ్దాం! ఏ మూవీ? ఏ షోకి? *(sure, let's go! which movie? which show?)* | ✅ both good; Claude is more natural |
-| `biryani tinadaniki ekkadiki veldam?` *(where shall we go for biryani?)* | నేను కూడా వస్తాను *(I'll come too)* | పారడైజ్ కి వెళ్దాం రా, లేదంటే బావర్చి *(let's go to Paradise, or else Bawarchi)* | 🟡 ours makes sense but doesn't answer the question |
-| `nuvvu gym ki velthunnava leka selfie kosam veltunnava?` *(going to the gym, or just for selfies?)* | ఈరోజు నేను gym లో ఉన్నాను *(I'm at the gym today)* | రెండింటికీ రా! సెల్ఫీ లేకపోతే వర్కౌట్ చేశానని ఎవరు నమ్ముతారు? *(both! without a selfie, who'd believe I worked out?)* | 🟡 ours is on-topic but misses the joke |
-| `sorry ra, traffic lo stuck ayya` *(sorry, stuck in traffic)* | నమస్కారం మా బాబు నాన్నగారు బాగున్నారా? … *(hello, is your father well? …)* | పర్లేదు రా, నెమ్మదిగా రా. నేను వెయిట్ చేస్తా. *(no problem, take your time, I'll wait)* | ❌ ours goes completely off-topic |
-| `nanna, nenu exam lo fail ayyanu` *(dad, I failed the exam)* | అది కాకపోతే నువ్వు నన్ను ఎలా చూస్తావు? … *(if not that, how will you see me? …)* | పర్లేదు రా, బాధపడకు. ఈసారి బాగా చదువు, తప్పకుండా పాస్ అవుతావ్. *(it's okay, don't worry; study well and you'll pass next time)* | ❌ ours doesn't comfort or respond |
-
-**Pattern:** our model sounds like Telugu movie dialogue, but it often **loses track of what was said**.
-See all 20 everyday messages with 6 AIs side by side in [the showcase](docs/eval/SHOWCASE.md), and 50 movie scenes in
-[the movie dialogue tests](docs/eval/replies_movie_sample.md).
-
-### 📏 But our model is small
-
-| | Size | Runs on |
-|---|---|---|
-| **Our model** | about **2.5 billion** "brain connections" (parameters), plus a **tiny 7.6 million** one for spelling | one gaming PC, or a laptop |
-| Claude, Gemini | not made public, but **much, much bigger** | giant data centres |
-
-So the real question this project explores is: **how close can a *small* AI get to a big one?** Right now: close on reading, far on chatting.
-
-## See it for yourself (no download needed)
-
-- 👀 **[Real examples](docs/eval/SHOWCASE.md):** 20 everyday messages (greetings, plans, food, jokes, apologies…) with every AI's answer side by side.
-- 🎬 **[Movie dialogue tests](docs/eval/replies_movie_sample.md):** 50 lines from movies the AI never saw, showing what each AI replied next.
-- ▶️ **Try the basic tools in seconds:** `python examples/quickstart.py` shows one sentence typed 6 different ways, and how the AI cleans it up.
-
-## What's next?
-
-To reach our goal, the plan is:
-1. **Clean conversations:** repair the movie scenes into proper back-and-forth conversations, write new ones in the styles of
-   different genres and directors, and add a large set of everyday conversations, so every training reply really answers its message.
-2. Feed the reading model **much more real spelling data** (open datasets with millions of examples).
-3. Let a **referee pick the better of two replies** many times over, and train the model to prefer the winners.
-4. Then **shrink** the model so it runs even on smaller devices.
-
----
-
-## Want the details?
-
-| Page | What's in it |
+| path | what |
 |---|---|
-| [📊 Results in detail](docs/RESULTS.md) | the technical explanation (tokens, fine-tuning, evaluation) and every main chart |
-| [🔬 Step-by-step lab notebook](docs/STAGES.md) | all 6 stages, every experiment, plot and mistake, in order |
-| [Tokenizer benchmark](docs/TOKENIZERS.md) | many tokenizers (trained and open-source pretrained) compared fairly, and how to add your own |
-| [🧪 Evaluation report](docs/eval/README.md) | exact prompts, every AI's answers, all scores |
-| [🧠 Models](docs/MODELS.md) | every model used, its design and its size |
-| [📁 Data card](docs/DATA_CARD.md) | where the data came from and how it was cleaned |
-| [⌨️ Romanization rules](docs/ROMANIZATION.md) | how realistic "typed" text was generated |
-| [📖 Google's Dakshina study](https://github.com/google-research-datasets/dakshina) | the research background on Indian languages written in English letters (Roark et al., LREC 2020) |
+| [tlm/tokenizers/](tlm/tokenizers/) | registry, trained and pretrained tokenizers, preprocessors, metrics, report |
+| [bench/tokenizers.py](bench/tokenizers.py) | the benchmark (any tokenizers x preprocessors x views) |
+| [bench/playground.py](bench/playground.py) | live local playground |
+| [configs/](configs/) | which tokenizers, vocabulary sizes and views to run |
+| [tlm/romanizer.py](tlm/romanizer.py), [tlm/textnorm.py](tlm/textnorm.py) | spelling-variant generator and phonetic key |
+| [docs/TOKENIZERS.md](docs/TOKENIZERS.md) | metrics, data modes, how to add a tokenizer |
+| [docs/PIPELINE.md](docs/PIPELINE.md) | the original project: Tenglish normalizer and reply model built on this data |
 
-**Run it yourself:** `pip install -r requirements.txt`, build a corpus with `extractor/`, then run the scripts in `stages/` in order
-(heavy steps were run on Google Colab). Each script explains its inputs and outputs at the top.
+## Next
 
-**Glossary**
+1. Run the benchmark on the full movie corpus and replace the demo numbers for the trained tokenizers.
+2. Look at what the phonetic key still misses. In the playground, six spellings of one sentence still give three different keys
+   (`ayyindy`, `ayyimdi`), so the rules need extending, ideally learned from the calibration data instead of written by hand.
+3. Build a lossless spelling-robust tokenizer: tokenize the phonetic key, and carry the exact spelling as a small side channel so
+   text can be rebuilt. Compare it with the lossy key and with raw BPE on the same metrics.
+4. Check that better consistency gives a better model: train the same small model with each tokenizer and compare.
 
-| Word | Simple meaning |
-|---|---|
-| **AI model** | a program that learned patterns from lots of examples |
-| **Parameters** | the model's adjustable "knobs" (more knobs = bigger model) |
-| **Training / fine-tuning** | showing the model examples so it adjusts its knobs; fine-tuning = adjusting an existing model a little |
-| **Tokens** | the small chunks of text an AI reads, a bit like syllables |
-| **Romanized Telugu / Tenglish** | Telugu written with English letters, often mixed with English words |
-| **Referee / judge** | an AI that compares two answers and picks the better one |
+## Author
 
-*Movie subtitles and YouTube comments were used only for training and testing, and are not shared here.*
-
-## Contact
-**Sai Kiran Kumar Nalla, PhD** · Toulouse, France ·
-[LinkedIn](https://www.linkedin.com/in/sai-kiran-kumar-nalla-3a325314a/) · [Portfolio](https://saikirankumarnalla.github.io) ·
-saikirankumarnalla@gmail.com
-
-Questions or ideas: open a [GitHub issue](https://github.com/SaiKiranKumarNalla/tenglish-lm/issues).
+Sai Kiran Kumar Nalla · [portfolio](https://saikirankumarnalla.github.io) ·
+[LinkedIn](https://www.linkedin.com/in/sai-kiran-kumar-nalla-3a325314a/)
