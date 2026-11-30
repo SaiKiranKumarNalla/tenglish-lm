@@ -1,0 +1,80 @@
+{
+ "gpt-4o": [
+  {
+   "vocab": 36913,
+   "train_tokens": 2745256,
+   "steps": 1670,
+   "seconds": 336,
+   "params_M": 24.92,
+   "bpc_tenglish": 1.1682487630733733,
+   "bits_per_token_tenglish": 4.885881269724462,
+   "bpc_human": 3.3901278322326958,
+   "bits_per_token_human": 9.895605140486529
+  }
+ ],
+ "phonokey-v2": [
+  {
+   "vocab": 50697,
+   "train_tokens": 2312175,
+   "steps": 1410,
+   "seconds": 367,
+   "params_M": 30.21,
+   "bpc_tenglish": 1.2978524074060704,
+   "bits_per_token_tenglish": 6.368425469541813,
+   "bpc_human": 4.037870140601078,
+   "bits_per_token_human": 12.727414270632291
+  }
+ ],
+ "sarvam-1": [
+  {
+   "vocab": 11568,
+   "train_tokens": 3713591,
+   "steps": 2260,
+   "seconds": 226,
+   "params_M": 15.19,
+   "bpc_tenglish": 1.1660956630271178,
+   "bits_per_token_tenglish": 3.5946790989058623,
+   "bpc_human": 3.3243931123804833,
+   "bits_per_token_human": 7.097871635850908
+  }
+ ],
+ "spm_bpe-16k": [
+  {
+   "vocab": 15767,
+   "train_tokens": 2121046,
+   "steps": 1290,
+   "seconds": 155,
+   "params_M": 16.8,
+   "bpc_tenglish": 1.1673550333696099,
+   "bits_per_token_tenglish": 6.305717214475665,
+   "bpc_human": 3.173195011997795,
+   "bits_per_token_human": 10.028540651089576
+  }
+ ],
+ "tekken": [
+  {
+   "vocab": 29372,
+   "train_tokens": 2971011,
+   "steps": 1810,
+   "seconds": 290,
+   "params_M": 22.02,
+   "bpc_tenglish": 1.1646518276469564,
+   "bits_per_token_tenglish": 4.493179258543683,
+   "bpc_human": 3.3576038403582427,
+   "bits_per_token_human": 8.965867137082423
+  }
+ ],
+ "tekken16k": [
+  {
+   "vocab": 44352,
+   "train_tokens": 2010156,
+   "steps": 1220,
+   "seconds": 260,
+   "params_M": 27.78,
+   "bpc_tenglish": 1.1761323499409848,
+   "bits_per_token_tenglish": 6.672135387306212,
+   "bpc_human": 3.3520020066594918,
+   "bits_per_token_human": 11.811882315592491
+  }
+ ]
+}

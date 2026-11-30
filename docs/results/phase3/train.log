@@ -1,0 +1,44 @@
+device cuda NVIDIA L4
+== gpt-4o seed 0
+  step 0/1670 loss 10.580 1s
+  step 334/1670 loss 3.823 67s
+  step 668/1670 loss 3.262 134s
+  step 1002/1670 loss 2.845 201s
+  step 1336/1670 loss 2.692 269s
+   {"vocab": 36913, "train_tokens": 2745256, "steps": 1670, "seconds": 336, "params_M": 24.92, "bpc_tenglish": 1.1682487630733733, "bits_per_token_tenglish": 4.885881269724462, "bpc_human": 3.3901278322326958, "bits_per_token_human": 9.895605140486529}
+== phonokey-v2 seed 0
+  step 0/1410 loss 10.882 0s
+  step 282/1410 loss 4.931 74s
+  step 564/1410 loss 4.134 148s
+  step 846/1410 loss 3.741 221s
+  step 1128/1410 loss 3.475 294s
+   {"vocab": 50697, "train_tokens": 2312175, "steps": 1410, "seconds": 367, "params_M": 30.21, "bpc_tenglish": 1.2978524074060704, "bits_per_token_tenglish": 6.368425469541813, "bpc_human": 4.037870140601078, "bits_per_token_human": 12.727414270632291}
+== sarvam-1 seed 0
+  step 0/2260 loss 9.439 0s
+  step 452/2260 loss 2.904 45s
+  step 904/2260 loss 2.456 90s
+  step 1356/2260 loss 2.230 136s
+  step 1808/2260 loss 2.049 181s
+   {"vocab": 11568, "train_tokens": 3713591, "steps": 2260, "seconds": 226, "params_M": 15.19, "bpc_tenglish": 1.1660956630271178, "bits_per_token_tenglish": 3.5946790989058623, "bpc_human": 3.3243931123804833, "bits_per_token_human": 7.097871635850908}
+== spm_bpe-16k seed 0
+  step 0/1290 loss 9.698 0s
+  step 258/1290 loss 5.398 31s
+  step 516/1290 loss 4.556 62s
+  step 774/1290 loss 4.054 93s
+  step 1032/1290 loss 3.866 124s
+   {"vocab": 15767, "train_tokens": 2121046, "steps": 1290, "seconds": 155, "params_M": 16.8, "bpc_tenglish": 1.1673550333696099, "bits_per_token_tenglish": 6.305717214475665, "bpc_human": 3.173195011997795, "bits_per_token_human": 10.028540651089576}
+== tekken seed 0
+  step 0/1810 loss 10.378 0s
+  step 362/1810 loss 3.565 58s
+  step 724/1810 loss 3.010 116s
+  step 1086/1810 loss 2.691 174s
+  step 1448/1810 loss 2.456 232s
+   {"vocab": 29372, "train_tokens": 2971011, "steps": 1810, "seconds": 290, "params_M": 22.02, "bpc_tenglish": 1.1646518276469564, "bits_per_token_tenglish": 4.493179258543683, "bpc_human": 3.3576038403582427, "bits_per_token_human": 8.965867137082423}
+== tekken16k seed 0
+  step 0/1220 loss 10.730 0s
+  step 244/1220 loss 5.377 52s
+  step 488/1220 loss 4.508 104s
+  step 732/1220 loss 4.062 156s
+  step 976/1220 loss 3.792 208s
+   {"vocab": 44352, "train_tokens": 2010156, "steps": 1220, "seconds": 260, "params_M": 27.78, "bpc_tenglish": 1.1761323499409848, "bits_per_token_tenglish": 6.672135387306212, "bpc_human": 3.3520020066594918, "bits_per_token_human": 11.811882315592491}
+DONE
