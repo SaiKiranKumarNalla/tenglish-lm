@@ -38,13 +38,14 @@ def to_markdown(rows, skipped, meta) -> str:
         if not any(view in pv[k]["v"] for k in order):
             continue
         L += ["", f"### Quality metrics, {VIEW_LABEL[view]} view", "",
-              "| tokenizer | preprocessing | chars/token | unknown tokens | round-trip | vocab used | Renyi eff. (a=2.5) |",
-              "|---|---|---:|---:|---:|---:|---:|"]
+              "| tokenizer | preprocessing | chars/token | unknown tokens | round-trip | vocab used | Renyi eff. (a=2.5) | side pieces/word |",
+              "|---|---|---:|---:|---:|---:|---:|---:|"]
         for k in order:
             x = pv[k]["v"].get(view)
             if x:
                 L.append(f"| {k[0]} | {k[1]} | {_f(x['chars_per_token'])} | {_f(x['unk_rate'], pct=True)} | "
-                         f"{_f(x['roundtrip'], pct=True)} | {_f(x['vocab_util'], pct=True)} | {_f(x['renyi_eff'], 3)} |")
+                         f"{_f(x['roundtrip'], pct=True)} | {_f(x['vocab_util'], pct=True)} | {_f(x['renyi_eff'], 3)} | "
+                         f"{_f(x.get('side_per_word'))} |")
     if skipped:
         L += ["", "### Skipped tokenizers", "", "| tokenizer | reason |", "|---|---|"]
         L += [f"| {s['tokenizer']} | {s['reason']} |" for s in skipped]

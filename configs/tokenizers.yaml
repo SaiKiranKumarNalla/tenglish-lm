@@ -12,7 +12,11 @@ trainable:
   spm_unigram: {}
   hf_bpe: {}
   wordpiece: {}
-  akshara: {vocab_sizes: null, scripts: [te]}   # Telugu-script syllable units (vocabulary = every akshara seen in training)
+  akshara: {vocab_sizes: null, scripts: [te]}
+  # Lossless spelling-robust tokenizer (tlm/tokenizers/phonokey.py): phonetic key -> inner scheme, plus a sparse
+  # spelling side channel. It applies the key itself, so it only runs with the identity preprocessor.
+  phonokey:    {scripts: [latin], options: {inner: spm_bpe, preprocessors: [identity]}}
+  phonokey_wp: {scheme: phonokey, scripts: [latin], options: {inner: wordpiece, preprocessors: [identity]}}   # Telugu-script syllable units (vocabulary = every akshara seen in training)
   char: {vocab_sizes: null}
   byte: {vocab_sizes: null}
 

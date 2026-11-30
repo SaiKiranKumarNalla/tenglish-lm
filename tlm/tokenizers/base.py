@@ -69,6 +69,10 @@ class Preprocessed(BaseTokenizer):
     def decode(self, pieces: list[str]) -> str:
         return self.inner.decode(pieces)
 
+    def content_pieces(self, pieces: list[str]) -> list[str]:
+        f = getattr(self.inner, "content_pieces", None)
+        return f(pieces) if f else pieces
+
 
 _REGISTRY: dict[str, Callable] = {}
 

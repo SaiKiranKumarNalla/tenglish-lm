@@ -30,8 +30,10 @@ wrapped with a text preprocessor, including this project's **phonetic key**, to 
 - **One benchmark for trained and pretrained tokenizers,** on the same four views, with a registry so a new scheme is one
   function ([docs/TOKENIZERS.md](docs/TOKENIZERS.md)).
 
-The phonetic key is lossy: `inta` and `intha` become the same text, so the original spelling cannot be rebuilt from the tokens.
-A tokenizer that is spelling-robust *and* lossless is the open next step (see [Next](#next)).
+- **phonokey, a lossless spelling-robust tokenizer.** The phonetic key is lossy (on real typing it changes half the words
+  and only 10 of 95 sentences can be rebuilt). phonokey splits tokens into a *content* stream (the key, identical for every
+  spelling) and a sparse *side* stream of spelling edits, so it keeps the key's robustness **and** rebuilds the exact text.
+  See [docs/PHONOKEY.md](docs/PHONOKEY.md).
 
 ## Results so far (public data)
 
@@ -58,6 +60,16 @@ What it shows:
 - The phonetic key nearly doubles consistency for every tokenizer and also cuts tokens per word by about 10%.
 - A 1k to 2k vocabulary trained on 205 sentences already matches GPT-2 on Tenglish. These trained numbers are a demo; the run
   on the full 76-film corpus is next.
+
+**Lossless and robust (phonokey)**, human typing view, from [docs/PHONOKEY.md](docs/PHONOKEY.md):
+
+| tokenizer | tokens/word | consistency | exact text back |
+|---|---:|---:|---:|
+| spm_bpe-1000 | 3.80 | 0.37 | 100% |
+| spm_bpe-1000 + phonetic key | 3.44 | 0.68 | 11% |
+| **phonokey-1000** | 4.12 | **0.68** | **100%** |
+
+Robust like the key, lossless like raw BPE, for about 8% more tokens.
 
 More: [quality metrics](docs/results/tokbench_public.md) (chars per token, unknown tokens, round-trip, vocabulary use, Rényi
 efficiency) and plots in [docs/plots/](docs/plots/).
@@ -87,6 +99,7 @@ python bench/playground.py --mode corpus
 | path | what |
 |---|---|
 | [tlm/tokenizers/](tlm/tokenizers/) | registry, trained and pretrained tokenizers, preprocessors, metrics, report |
+| [tlm/tokenizers/phonokey.py](tlm/tokenizers/phonokey.py) | phonokey: lossless spelling-robust tokenizer ([docs](docs/PHONOKEY.md)) |
 | [bench/tokenizers.py](bench/tokenizers.py) | the benchmark (any tokenizers x preprocessors x views) |
 | [bench/playground.py](bench/playground.py) | live local playground |
 | [configs/](configs/) | which tokenizers, vocabulary sizes and views to run |
@@ -99,8 +112,8 @@ python bench/playground.py --mode corpus
 1. Run the benchmark on the full movie corpus and replace the demo numbers for the trained tokenizers.
 2. Look at what the phonetic key still misses. In the playground, six spellings of one sentence still give three different keys
    (`ayyindy`, `ayyimdi`), so the rules need extending, ideally learned from the calibration data instead of written by hand.
-3. Build a lossless spelling-robust tokenizer: tokenize the phonetic key, and carry the exact spelling as a small side channel so
-   text can be rebuilt. Compare it with the lossy key and with raw BPE on the same metrics.
+3. ~~Build a lossless spelling-robust tokenizer~~ done: [phonokey](docs/PHONOKEY.md). Next for it: measure side cost in bits,
+   interleave side pieces to drop position indices, and learn the spelling table from the full corpus.
 4. Check that better consistency gives a better model: train the same small model with each tokenizer and compare.
 
 ## Author

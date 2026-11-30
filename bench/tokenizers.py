@@ -103,11 +103,13 @@ def main():
             else:
                 build = get(s["scheme"])
                 vs = s["vocab_size"] or 10**6
-                kw = {"workdir": workdir, **s["options"]}
+                opts = dict(s["options"])
+                only = opts.pop("preprocessors", None)          # e.g. phonokey applies the key itself
+                kw = {"workdir": workdir, **opts}
                 if "te" in views and "te" in s["scripts"]:
                     tok = build(ds.train_te, vs, name=f"{s['id']}-te", **kw)
                     evaluate(tok, s["id"], "trained", s["scheme"], "identity", ["te"], False)
-                for p in pres if latin_views and "latin" in s["scripts"] else []:
+                for p in [p for p in pres if not only or p in only] if latin_views and "latin" in s["scripts"] else []:
                     pre = get_preprocessor(p)
                     tok = build([pre(x) for x in ds.train_latin], vs, name=f"{s['id']}-{p}".replace("+", "_"), **kw)
                     evaluate(Preprocessed(tok, pre), s["id"], "trained", s["scheme"], p, latin_views, True)

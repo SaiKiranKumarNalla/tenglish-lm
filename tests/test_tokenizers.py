@@ -205,3 +205,25 @@ def test_pretrained_gpt2():
 def test_pretrained_unavailable_message():
     with pytest.raises(T.TokenizerUnavailable, match="this-repo-does-not-exist"):
         T.get("hf_auto")("this-repo-does-not-exist-xyz/nope")
+
+
+# --- phonokey: lossless spelling-robust tokenizer ------------------------------------------------
+def test_phonokey_edits_roundtrip():
+    import random
+    from tlm.tokenizers.phonokey import apply_edits, spelling_edits
+    rng = random.Random(0)
+    for _ in range(2000):
+        k = "".join(rng.choice("aeiouktnrlvsmd") for _ in range(rng.randint(1, 9)))
+        w = "".join(rng.choice("aeiouhktnrlvswmdy") for _ in range(rng.randint(1, 11)))
+        assert apply_edits(k, spelling_edits(k, w)) == w
+
+
+def test_phonokey_is_lossless_and_spelling_robust(tmp_path):
+    from tlm.tokenizers import get
+    train = ["yenti ra intha late", "enti ra inta late", "nuvvu ekkada unnav", "nuvu ekada unnavu"] * 5
+    tok = get("phonokey")(train, 60, workdir=tmp_path)
+    for s in ["Yenti ra intha late", "enti ra inta lete", "nuwwu intlo unnava", "yentiii BRO"]:
+        assert tok.decode(tok.encode(s)) == s
+    # every spelling of one word gives the same content stream
+    variants = ["yenti", "enti", "yentii", "Yenti"]
+    assert len({tuple(tok.content_pieces(tok.encode(v))) for v in variants}) == 1

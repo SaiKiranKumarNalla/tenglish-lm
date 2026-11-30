@@ -6,6 +6,7 @@ unk_rate           share of tokens that are the tokenizer's unknown token
 roundtrip          share of lines where decode(encode(x)) equals the (preprocessed) x, ignoring extra whitespace
 vocab_util         distinct tokens actually used / vocabulary size
 renyi_eff          Renyi efficiency (Zouhar et al. 2023): H_alpha(token distribution) / log(vocab size), alpha = 2.5
+side_per_word      side-channel pieces per word (phonokey only): the price of losslessness, included in fertility
 consistency        the project's spelling-consistency score: for words spelled several ways, the average pairwise
                    Jaccard overlap between the token sets of two spellings (1.0 = identical tokens)
 """
@@ -36,7 +37,8 @@ def renyi_efficiency(counts: Counter, vocab_size: int, alpha: float = 2.5) -> fl
 
 def view_metrics(tok, texts: list[str], alpha: float = 2.5) -> dict:
     prep = getattr(tok, "prep", lambda s: s)
-    n_tok = words = chars = unk = 0
+    content = getattr(tok, "content_pieces", None)
+    n_tok = words = chars = unk = side = 0
     counts: Counter = Counter()
     rt_ok = rt_n = 0
     rt_supported = True
@@ -46,6 +48,8 @@ def view_metrics(tok, texts: list[str], alpha: float = 2.5) -> dict:
         words += len(t.split())
         chars += len(t)
         counts.update(pieces)
+        if content:
+            side += len(pieces) - len(content(pieces))
         if tok.unk_token is not None:
             unk += sum(1 for p in pieces if p == tok.unk_token)
         if rt_supported:
@@ -65,6 +69,7 @@ def view_metrics(tok, texts: list[str], alpha: float = 2.5) -> dict:
         "roundtrip": rt_ok / rt_n if rt_supported and rt_n else None,
         "vocab_util": len(counts) / tok.vocab_size if tok.vocab_size else None,
         "renyi_eff": renyi_efficiency(counts, tok.vocab_size, alpha),
+        "side_per_word": side / words if content else None,
     }
 
 
@@ -86,8 +91,10 @@ def probe_words(test_te: list[str], max_words: int = 600) -> list[str]:
 
 
 def consistency(tok, variants: dict[str, list[str]]) -> float | None:
+    """Scored on the content stream: side-channel pieces (phonokey) carry spelling on purpose and are excluded."""
+    content = getattr(tok, "content_pieces", lambda p: p)
     scores = []
     for v in variants.values():
-        sets = [set(tok.encode(x)) for x in v]
+        sets = [set(content(tok.encode(x))) for x in v]
         scores += [len(p & q) / len(p | q) for p, q in itertools.combinations(sets, 2) if p | q]
     return sum(scores) / len(scores) if scores else None
