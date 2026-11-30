@@ -20,6 +20,12 @@ trainable:
   # S6: extend an existing tokenizer with Tenglish merges (tlm/tokenizers/extend.py); vocab size = NEW tokens
   ext_tekken: {scheme: extend, scripts: [latin], vocab_sizes: [2000, 8000, 16000], options: {base: tekken}}
   ext_o200k:  {scheme: extend, scripts: [latin], vocab_sizes: [2000, 8000, 16000], options: {base: o200k_base}}
+  # phonokey v2: content = Tekken extended on phonetic-key text; side channel = spellings learned from text + lexicon
+  pk_tekken:  {scheme: phonokey, scripts: [latin], vocab_sizes: [8000, 16000],
+               options: {inner: extend, base: tekken, preprocessors: [identity]}}
+  pk_tekken_lex: {scheme: phonokey, scripts: [latin], vocab_sizes: [8000, 16000],
+               options: {inner: extend, base: tekken, preprocessors: [identity],
+                         lexicon: data/public/dakshina_dataset_v1.0/te/lexicons/te.translit.sampled.train.tsv}}
   char: {vocab_sizes: null}
   byte: {vocab_sizes: null}
 

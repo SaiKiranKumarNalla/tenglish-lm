@@ -27,6 +27,7 @@ directly (side pieces per word) instead of being hidden in a lossy preprocessing
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from difflib import SequenceMatcher
 from collections import Counter, defaultdict
 
@@ -70,13 +71,20 @@ def apply_edits(key: str, ops: list[str]) -> str:
     return "".join(chars)
 
 
-def learn_spelling_table(texts) -> dict[str, list[str]]:
-    """key -> spellings of that key seen in training, most frequent first (ties broken alphabetically)."""
+def learn_spelling_table(texts, lexicon=None) -> dict[str, list[str]]:
+    """key -> spellings of that key seen in training, most frequent first (ties broken alphabetically).
+    `lexicon`: optional Dakshina-style TSV (native, romanization, attestations); each attested human spelling is
+    counted as often as annotators produced it. This is where real spelling variation comes from."""
     seen: dict[str, Counter] = defaultdict(Counter)
     for t in texts:
         for w in _WORD.findall(t):
             lw = w.lower()
             seen[_key(lw)][lw] += 1
+    if lexicon:
+        for line in open(lexicon, encoding="utf-8"):
+            _, rom, n = line.rstrip("\n").split("\t")
+            for w in _WORD.findall(rom.lower()):
+                seen[_key(w)][w] += int(n)
     return {k: [w for w, _ in sorted(c.items(), key=lambda x: (-x[1], x[0]))] for k, c in seen.items()}
 
 
@@ -155,8 +163,11 @@ class PhonoKeyTok(BaseTokenizer):
 
 
 @register("phonokey")
-def build_phonokey(texts, vocab_size=1000, name=None, workdir=None, inner="spm_bpe", **kw):
-    """Lossless spelling-robust tokenizer: `inner` scheme trained on the phonetic key + a learned spelling table."""
+def build_phonokey(texts, vocab_size=1000, name=None, workdir=None, inner="spm_bpe", lexicon=None, **kw):
+    """Lossless spelling-robust tokenizer: `inner` scheme trained on the phonetic key + a learned spelling table.
+    inner="extend" (with base=tekken) gives phonokey v2: the content stream is an extended Mistral tokenizer."""
     name = name or f"phonokey-{vocab_size}"
     inner_tok = get(inner)([phonetic_key(t) for t in texts], vocab_size, name=f"{name}-inner", workdir=workdir, **kw)
-    return PhonoKeyTok(inner_tok, learn_spelling_table(texts), name)
+    if lexicon and not Path(lexicon).is_absolute():
+        lexicon = Path(__file__).resolve().parents[2] / lexicon
+    return PhonoKeyTok(inner_tok, learn_spelling_table(texts, lexicon), name)

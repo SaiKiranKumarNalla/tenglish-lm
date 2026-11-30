@@ -3,7 +3,9 @@
 fertility          tokens per whitespace-separated word of the ORIGINAL text (lower = shorter sequences)
 chars_per_token    characters of the original text per token (higher = each token carries more)
 unk_rate           share of tokens that are the tokenizer's unknown token
-roundtrip          share of lines where decode(encode(x)) equals the (preprocessed) x, ignoring extra whitespace
+roundtrip          share of lines where decode(encode(x)) equals the ORIGINAL x (ignoring extra whitespace): can the user's
+                   exact text be recovered? Lossy preprocessing (phonetic key, transliteration) scores low here.
+roundtrip_prep     the same against the preprocessed text: does the tokenizer itself lose anything?
 vocab_util         distinct tokens actually used / vocabulary size
 renyi_eff          Renyi efficiency (Zouhar et al. 2023): H_alpha(token distribution) / log(vocab size), alpha = 2.5
 side_per_word      side-channel pieces per word (phonokey only): the price of losslessness, included in fertility
@@ -47,7 +49,7 @@ def view_metrics(tok, texts: list[str], alpha: float = 2.5) -> dict:
     content = getattr(tok, "content_pieces", None)
     n_tok = words = chars = unk = side = 0
     counts: Counter = Counter()
-    rt_ok = rt_n = 0
+    rt_ok = rt_n = rt_prep = 0
     rt_supported = True
     enc_time = 0.0
     for t in texts:
@@ -64,7 +66,9 @@ def view_metrics(tok, texts: list[str], alpha: float = 2.5) -> dict:
             unk += sum(1 for p in pieces if p == tok.unk_token)
         if rt_supported:
             try:
-                rt_ok += _norm(tok.decode(pieces)) == _norm(prep(t))
+                d = _norm(tok.decode(pieces))
+                rt_ok += d == _norm(t)
+                rt_prep += d == _norm(prep(t))
                 rt_n += 1
             except NotImplementedError:
                 rt_supported = False
@@ -77,6 +81,7 @@ def view_metrics(tok, texts: list[str], alpha: float = 2.5) -> dict:
         "fertility": n_tok / words, "chars_per_token": chars / n_tok,
         "unk_rate": unk / n_tok if tok.unk_token is not None else 0.0,
         "roundtrip": rt_ok / rt_n if rt_supported and rt_n else None,
+        "roundtrip_prep": rt_prep / rt_n if rt_supported and rt_n else None,
         "vocab_util": len(counts) / tok.vocab_size if tok.vocab_size else None,
         "renyi_eff": renyi_efficiency(counts, tok.vocab_size, alpha),
         "side_per_word": side / words if content else None,
