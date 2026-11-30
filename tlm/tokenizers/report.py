@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from tlm.plotstyle import INK2, SERIES, plt, save
 
-VIEW_LABEL = {"te": "Telugu script", "canon": "canonical romanized", "noisy": "noisy romanized", "human": "human romanized"}
+VIEW_LABEL = {"en": "English", "te": "Telugu script", "cm": "code-mixed (Telugu script + English)", "canon": "canonical romanized",
+              "noisy": "noisy romanized", "tenglish": "Tenglish (romanized code-mixed)", "human": "human romanized"}
 
 
 def _f(x, nd=2, pct=False):
@@ -25,16 +26,16 @@ def to_markdown(rows, skipped, meta) -> str:
     order = sorted(pv, key=lambda k: (pv[k]["r"]["kind"] != "trained", k))
     L = [f"Mode: `{meta['mode']}`. Data: {meta['data']}. Spelling probes: {meta['consistency_probe_words']} words.", "",
          "### Efficiency and robustness", "",
-         "Fertility = tokens per word (lower is better); consistency = token overlap between spellings of one word "
-         "(higher is better); `-` = not applicable.", "",
-         "| tokenizer | preprocessing | vocab | Telugu | canonical | noisy | human | consistency |",
-         "|---|---|---:|---:|---:|---:|---:|---:|"]
+         "Fertility = tokens per word (lower is better); consistency = chance-corrected token overlap between real "
+         "spellings of one word (0 = no better than unrelated words, 1 = identical tokens); `-` = not applicable.", "",
+         "| tokenizer | preprocessing | vocab | " + " | ".join(VIEW_LABEL[v].split(" (")[0] for v in meta["views"]) + " | consistency |",
+         "|---|---|---:|" + "---:|" * len(meta["views"]) + "---:|"]
     for k in order:
         v, r = pv[k]["v"], pv[k]["r"]
         g = lambda name: _f(v[name]["fertility"]) if name in v else "-"  # noqa: E731
-        cons = next((x["consistency"] for x in v.values() if x["consistency"] is not None), None)
-        L.append(f"| {k[0]} | {k[1]} | {r['vocab_size']:,} | {g('te')} | {g('canon')} | {g('noisy')} | {g('human')} | {_f(cons, 3)} |")
-    for view in ("noisy", "human"):
+        cons = next((x.get("consistency_adj") for x in v.values() if x.get("consistency_adj") is not None), None)
+        L.append(f"| {k[0]} | {k[1]} | {r['vocab_size']:,} | " + " | ".join(g(v) for v in meta["views"]) + f" | {_f(cons, 3)} |")
+    for view in ("noisy", "tenglish", "human"):
         if not any(view in pv[k]["v"] for k in order):
             continue
         L += ["", f"### Quality metrics, {VIEW_LABEL[view]} view", "",
@@ -46,6 +47,12 @@ def to_markdown(rows, skipped, meta) -> str:
                 L.append(f"| {k[0]} | {k[1]} | {_f(x['chars_per_token'])} | {_f(x['unk_rate'], pct=True)} | "
                          f"{_f(x['roundtrip'], pct=True)} | {_f(x['vocab_util'], pct=True)} | {_f(x['renyi_eff'], 3)} | "
                          f"{_f(x.get('side_per_word'))} |")
+    if any(x.get("view") == "en" for x in rows):
+        L += _cost_tables(pv, order, meta)
+    L += _robustness_table(pv, order)
+    notes = sorted({(k[0], pv[k]["r"].get("note")) for k in order if pv[k]["r"].get("note")})
+    if notes:
+        L += ["", "### Caveats", ""] + [f"- **{t}**: {n}" for t, n in notes]
     if skipped:
         L += ["", "### Skipped tokenizers", "", "| tokenizer | reason |", "|---|---|"]
         L += [f"| {s['tokenizer']} | {s['reason']} |" for s in skipped]
@@ -149,3 +156,42 @@ def make_plots(rows, meta, stem):
         axes[1].set_xlim(0, 1.05)
         fig.suptitle(f"{VIEW_LABEL[qv]} view", x=0.01, ha="left", fontsize=9, color=INK2)
         save(fig, f"{stem}_quality")
+
+
+def _cost_tables(pv, order, meta, context=128_000):
+    """The tax: tokens for the same sentences relative to English, and what that means for context and cost."""
+    views = [v for v in ("te", "cm", "tenglish") if v in meta["views"]]
+    L = ["", "### The Tenglish tax: same sentences, tokens relative to English", "",
+         "Premium = tokens(view) / tokens(English) on the same test sentences (Petrov et al. 2023). It is also the cost "
+         "multiplier for per-token API pricing and the latency multiplier for generation. Context = how many English-"
+         f"equivalent sentences fit in a {context // 1000}k-token window, relative to English (1.00 = same as English). "
+         "The Tenglish view is a paraphrase, not word-for-word, so its premium is approximate.", "",
+         "| tokenizer | " + " | ".join(f"{VIEW_LABEL[v].split(' (')[0]} premium" for v in views)
+         + " | " + " | ".join(f"{VIEW_LABEL[v].split(' (')[0]} context" for v in views) + " |",
+         "|---|" + "---:|" * (2 * len(views))]
+    rows = []
+    for k in order:
+        v = pv[k]["v"]
+        if k[1] != "identity" or "en" not in v:
+            continue
+        en = v["en"]["n_tokens"]
+        prem = [v[x]["n_tokens"] / en if x in v else None for x in views]
+        rows.append((prem[0] or 99, k[0], prem))
+    for _, name, prem in sorted(rows):
+        L.append(f"| {name} | " + " | ".join(f"{p:.2f}x" if p else "-" for p in prem) + " | "
+                 + " | ".join(f"{1 / p:.2f}" if p else "-" for p in prem) + " |")
+    return L
+
+
+def _robustness_table(pv, order):
+    rows = [(k, x) for k in order for x in [pv[k]["v"].get("human") or pv[k]["v"].get("tenglish")]
+            if x and x.get("consistency_adj") is not None]
+    if not rows:
+        return []
+    L = ["", "### Spelling robustness (real spelling variants, Dakshina lexicon)", "",
+         "| tokenizer | preprocessing | raw overlap | chance overlap | **corrected** | identical tokens | ms / 1k words |",
+         "|---|---|---:|---:|---:|---:|---:|"]
+    for k, x in sorted(rows, key=lambda t: -t[1]["consistency_adj"]):
+        L.append(f"| {k[0]} | {k[1]} | {_f(x['consistency'], 3)} | {_f(x['consistency_chance'], 3)} | "
+                 f"**{_f(x['consistency_adj'], 3)}** | {_f(x['consistency_exact'], pct=True)} | {_f(x.get('ms_per_kword'), 1)} |")
+    return L

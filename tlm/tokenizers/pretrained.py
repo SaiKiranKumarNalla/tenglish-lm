@@ -57,3 +57,70 @@ def build_hf_auto(repo, name=None, **kw):
     except Exception as e:  # noqa: BLE001 - any loader failure means "skip this one"
         raise TokenizerUnavailable(f"{repo}: {_reason(e)}") from e
     return HFPretrainedTok(tok, name or repo.split("/")[-1], repo)
+
+
+class _BytePieceTok(BaseTokenizer):
+    """Byte-level BPE given as token ids. Each piece is the token's raw bytes shown one char per byte (latin-1), so
+    pieces stay distinct and decode is exact: join the bytes and read them as UTF-8."""
+    is_pretrained = True
+    unk_token = None
+
+    def _ids(self, text):
+        raise NotImplementedError
+
+    def _bytes(self, i) -> bytes:
+        raise NotImplementedError
+
+    def encode(self, text):
+        return [self._bytes(i).decode("latin-1") for i in self._ids(text)]
+
+    def decode(self, pieces):
+        return b"".join(p.encode("latin-1") for p in pieces).decode("utf-8", errors="replace")
+
+
+class TiktokenTok(_BytePieceTok):
+    family = "pretrained-tiktoken"
+
+    def __init__(self, enc, name, repo):
+        self.enc, self.name, self.repo, self.vocab_size = enc, name, repo, enc.n_vocab
+
+    def _ids(self, text):
+        return self.enc.encode(text, disallowed_special=())
+
+    def _bytes(self, i):
+        return self.enc.decode_single_token_bytes(i)
+
+
+@register("tiktoken")
+def build_tiktoken(repo, name=None, **kw):
+    """OpenAI encodings by name: cl100k_base (GPT-4), o200k_base (GPT-4o and later)."""
+    try:
+        import tiktoken
+        return TiktokenTok(tiktoken.get_encoding(repo), name or repo, repo)
+    except Exception as e:  # noqa: BLE001
+        raise TokenizerUnavailable(f"{repo}: {_reason(e)}") from e
+
+
+class TekkenTok(_BytePieceTok):
+    family = "pretrained-tekken"
+
+    def __init__(self, tok, name, repo):
+        self.tok, self.name, self.repo = tok, name, repo
+        self.vocab_size = tok.n_words
+
+    def _ids(self, text):
+        return self.tok.encode(text, bos=False, eos=False)
+
+    def _bytes(self, i):
+        return self.tok.id_to_byte_piece(i)
+
+
+@register("tekken")
+def build_tekken(repo="v3", name=None, **kw):
+    """Mistral's Tekken tokenizer via mistral-common (repo = tokenizer version, e.g. v3 = Mistral NeMo / later)."""
+    try:
+        from mistral_common.tokens.tokenizers.mistral import MistralTokenizer
+        tok = getattr(MistralTokenizer, repo)(is_tekken=True).instruct_tokenizer.tokenizer
+        return TekkenTok(tok, name or f"tekken-{repo}", repo)
+    except Exception as e:  # noqa: BLE001
+        raise TokenizerUnavailable(f"tekken {repo}: {_reason(e)}") from e

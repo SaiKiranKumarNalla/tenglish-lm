@@ -227,3 +227,14 @@ def test_phonokey_is_lossless_and_spelling_robust(tmp_path):
     # every spelling of one word gives the same content stream
     variants = ["yenti", "enti", "yentii", "Yenti"]
     assert len({tuple(tok.content_pieces(tok.encode(v))) for v in variants}) == 1
+
+
+def test_consistency_is_chance_corrected():
+    from tlm.tokenizers.metrics import consistency_report
+    char = T.get("char")(["abcdefghijklmnopqrstuvwxyz"], 100)
+    # characters overlap a lot even between unrelated words: raw overlap is high, corrected must be lower
+    v = {"w1": ["enti", "yenti"], "w2": ["nenu", "neenu"], "w3": ["ledu", "ledhu"], "w4": ["chala", "chaala"]}
+    r = consistency_report(char, v)
+    assert r["consistency"] > r["consistency_adj"] and r["consistency_chance"] > 0
+    whole = consistency_report(WordSplit(), v)      # whole-word tokens: different spellings never overlap
+    assert whole["consistency"] == 0 and whole["consistency_exact"] == 0

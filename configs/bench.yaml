@@ -1,7 +1,7 @@
 # Settings for bench/tokenizers.py. Command-line flags override these.
 
 preprocessors: [identity, phonetic]          # any of: identity, lower, phonetic, morph, phonetic+morph
-views: [te, canon, noisy, human]             # te = Telugu script, canon = canonical romanized,
+views: [en, te, cm, canon, noisy, tenglish, human]             # te = Telugu script, canon = canonical romanized,
                                              # noisy = synthetic romanized, human = real typing (Dakshina)
 renyi_alpha: 2.5
 consistency:
@@ -20,6 +20,15 @@ modes:
     human_eval: docs/eval/normalization_dakshina300.jsonl   # real human romanization, test only
     max_train_lines: 200000
     max_test_lines: 5000
+    seed: 0
+
+  open:                  # public, openly licensed data: IndicCMix te + Dakshina te (data/public/, see DATA_CARD)
+    vocab_sizes: [4000, 8000, 16000]
+    dev_fraction: 0.05
+    test_fraction: 0.05
+    max_train_lines: 100000
+    max_test_lines: 2000
+    max_probe_words: 1500
     seed: 0
 
 sweep_schemes: [spm_bpe, spm_unigram, hf_bpe, wordpiece]    # used for the vocab-size trade-off plot

@@ -23,8 +23,8 @@ import yaml  # noqa: E402
 
 from tlm.tokenizers import (Preprocessed, TokenizerUnavailable, get, get_preprocessor,  # noqa: E402
                             instances, load_tokenizer_config)
-from tlm.tokenizers.data import LATIN_VIEWS, VIEWS, load  # noqa: E402
-from tlm.tokenizers.metrics import consistency, probe_words, spelling_variants, view_metrics  # noqa: E402
+from tlm.tokenizers.data import LATIN_VIEWS, NATIVE_VIEWS, VIEWS, load  # noqa: E402
+from tlm.tokenizers.metrics import consistency_report, probe_words, spelling_variants, view_metrics  # noqa: E402
 from tlm.tokenizers.report import make_plots, to_markdown  # noqa: E402
 
 RES = ROOT / "docs" / "results"
@@ -32,7 +32,7 @@ RES = ROOT / "docs" / "results"
 
 def parse():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--data", choices=["public", "corpus"], default="public")
+    ap.add_argument("--data", choices=["public", "corpus", "open"], default="public")
     ap.add_argument("--tokenizers", default="all",
                     help="comma list of ids (spm_bpe-1000), scheme keys (spm_bpe), or groups: all, trainable, pretrained")
     ap.add_argument("--preprocessors", default=None, help="comma list; default from configs/bench.yaml")
@@ -75,21 +75,23 @@ def main():
     print(f"data={a.data} {ds.info} views={views} preprocessors={pres}")
 
     ccfg = cfg["consistency"]
-    variants = spelling_variants(probe_words(ds.test["te"], ccfg["max_words"]), ccfg["n_variants"], ccfg["seed"])
+    variants = ds.variants or spelling_variants(probe_words(ds.test["te"], ccfg["max_words"]), ccfg["n_variants"], ccfg["seed"])
     print(f"consistency probes: {len(variants)} words")
 
     specs = select(instances(load_tokenizer_config(a.tokenizer_config), sizes), a.tokenizers)
     workdir = ROOT / "data" / "tok" / "bench" / a.data
     rows, skipped = [], []
+    s_note = {s["id"]: s["options"].pop("note", None) for s in specs}   # caveats shown in the report
 
     def evaluate(tok, tid, kind, scheme, pre_name, view_list, with_cons):
-        cons = consistency(tok, variants) if with_cons else None
+        cons = consistency_report(tok, variants) if with_cons else {}
         for v in view_list:
             m = view_metrics(tok, ds.test[v], alpha)
             if m:
                 rows.append({"tokenizer": tid, "kind": kind, "scheme": scheme, "family": tok.family,
                              "preprocessor": pre_name, "view": v, "vocab_size": tok.vocab_size,
-                             "consistency": cons if v in LATIN_VIEWS else None, **m})
+                             "note": s_note.get(tid), **{k: (x if v in LATIN_VIEWS else None) for k, x in cons.items()},
+                             **m})
 
     for s in specs:
         t0 = time.time()
@@ -97,8 +99,9 @@ def main():
             if s["kind"] == "pretrained":
                 base = get(s["scheme"])(s["repo"], name=s["id"], **s["options"])
                 for p in pres:
-                    if p == "identity" and "te" in views:
-                        evaluate(base, s["id"], "pretrained", s["scheme"], p, ["te"], False)
+                    native = [v for v in views if v in NATIVE_VIEWS]
+                    if p == "identity" and native:
+                        evaluate(base, s["id"], "pretrained", s["scheme"], p, native, False)
                     evaluate(Preprocessed(base, get_preprocessor(p)), s["id"], "pretrained", s["scheme"], p, latin_views, True)
             else:
                 build = get(s["scheme"])

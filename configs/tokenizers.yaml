@@ -22,6 +22,15 @@ trainable:
 
 pretrained:
   gpt2:        {repo: gpt2}
+  # Frontier labs
+  gpt-4:       {scheme: tiktoken, repo: cl100k_base}
+  gpt-4o:      {scheme: tiktoken, repo: o200k_base}
+  tekken:      {scheme: tekken, repo: v3}                    # Mistral (NeMo and later)
+  deepseek-v3: {repo: deepseek-ai/DeepSeek-V3}
+  qwen3:       {repo: Qwen/Qwen3-0.6B}
+  # Indic / Telugu-focused
+  spearindic:  {repo: SpearsoftLabs/spearindic-tokenizer,     # community tokenizer trained on IndicCMix
+                options: {note: "trained on IndicCMix: en/te/cm/tenglish views may be in its training data; trust only the human view"}}
   sarvam-1:    {repo: sarvamai/sarvam-1}
   sarvam-2b:   {repo: sarvamai/sarvam-2b-v0.5}
   qwen2.5:     {repo: Qwen/Qwen2.5-0.5B}
@@ -34,3 +43,5 @@ pretrained:
   # Gated repos (need a Hugging Face login with accepted terms); they are skipped when not accessible:
   llama-3.2:   {repo: meta-llama/Llama-3.2-1B}
   gemma-2:     {repo: google/gemma-2-2b}
+  gemma-3:     {repo: google/gemma-3-1b-pt}
+  aya:         {repo: CohereLabs/aya-expanse-8b}
