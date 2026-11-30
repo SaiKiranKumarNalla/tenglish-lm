@@ -17,6 +17,9 @@ trainable:
   # spelling side channel. It applies the key itself, so it only runs with the identity preprocessor.
   phonokey:    {scripts: [latin], options: {inner: spm_bpe, preprocessors: [identity]}}
   phonokey_wp: {scheme: phonokey, scripts: [latin], options: {inner: wordpiece, preprocessors: [identity]}}   # Telugu-script syllable units (vocabulary = every akshara seen in training)
+  # S6: extend an existing tokenizer with Tenglish merges (tlm/tokenizers/extend.py); vocab size = NEW tokens
+  ext_tekken: {scheme: extend, scripts: [latin], vocab_sizes: [2000, 8000, 16000], options: {base: tekken}}
+  ext_o200k:  {scheme: extend, scripts: [latin], vocab_sizes: [2000, 8000, 16000], options: {base: o200k_base}}
   char: {vocab_sizes: null}
   byte: {vocab_sizes: null}
 
