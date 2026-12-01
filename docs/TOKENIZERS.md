@@ -241,7 +241,7 @@ Dakshina file in `docs/eval/`.
 A ready-made notebook is in [`notebooks/tokenizer_bench_colab.ipynb`](../notebooks/tokenizer_bench_colab.ipynb). Or, in a Colab cell:
 
 ```bash
-!git clone -b tokenizer-bench https://github.com/SaiKiranKumarNalla/tenglish-lm.git
+!git clone https://github.com/SaiKiranKumarNalla/tenglish-lm.git
 %cd tenglish-lm
 !pip install -q -r requirements.txt
 # put data/romanized/train.jsonl and test.jsonl here (for example copy them from Google Drive):

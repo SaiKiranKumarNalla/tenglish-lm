@@ -31,48 +31,59 @@ wrapped with a text preprocessor, including this project's **phonetic key**, to 
   function ([docs/TOKENIZERS.md](docs/TOKENIZERS.md)).
 
 - **phonokey, a lossless spelling-robust tokenizer.** The phonetic key is lossy (on real typing it changes half the words
-  and only 10 of 95 sentences can be rebuilt). phonokey splits tokens into a *content* stream (the key, identical for every
-  spelling) and a sparse *side* stream of spelling edits, so it keeps the key's robustness **and** rebuilds the exact text.
-  See [docs/PHONOKEY.md](docs/PHONOKEY.md).
+  and only 10 of 95 sentences can be rebuilt). `phonokey` splits tokens into a *content* stream (the key, identical for every
+  spelling) and a sparse *side* stream of spelling edits (with an optional Dakshina lexicon table), so it keeps the key's
+  robustness **and** rebuilds the exact text. See [docs/PHONOKEY.md](docs/PHONOKEY.md).
+- **Continued-BPE vocabulary extension & transliteration baseline.** Appends high-frequency Tenglish merges to pretrained
+  tokenizers (`tlm/tokenizers/extend.py`, preserving all existing IDs and 100% lossless round-trip) and benchmarks against a
+  character transformer Roman-to-Telugu transliteration baseline (`bench/xlit_train.py`).
 
-## Results so far (public data)
+## Results so far (open data: IndicCMix + Dakshina)
 
-From [docs/results/tokbench_public.md](docs/results/tokbench_public.md): 300 real romanized sentences (Dakshina), 205 for
-training and 95 for testing. Fertility is tokens per word on real human typing; consistency is token overlap between spellings
-of one word (1.0 = always identical tokens).
+Across 2,000 held-out IndicCMix Telugu sentences (English / Telugu script / code-mixed / Tenglish), 2,000 Dakshina
+human-romanized sentences, and 1,500 real spelling-variant words
+([frontier benchmark](docs/OPEN_BENCHMARK.md), [extension results](docs/results/tokbench_open_s6.md),
+[phonokey v2](docs/results/tokbench_open_pk2.md)):
 
-| tokenizer | vocab | Telugu script | Tenglish | Tenglish + phonetic key | consistency | + phonetic key |
+### 1. Pretrained & extended tokenizers (`human` Dakshina typing)
+
+| tokenizer | vocab | Telugu script (rel. EN) | Tenglish (tok/word) | human typing (tok/word) | consistency | exact round-trip |
 |---|---:|---:|---:|---:|---:|---:|
-| gpt2 | 50k | 21.4 | 3.71 | 3.37 | 0.39 | 0.68 |
-| qwen2.5 | 152k | 11.8 | 3.44 | 3.11 | 0.36 | 0.67 |
-| sarvam-1 | 68k | 2.6 | 4.21 | 3.85 | 0.46 | 0.72 |
-| muril | 197k | 2.2 | 2.72 | 2.53 | 0.24 | 0.61 |
-| indicbert-v2 | 250k | 2.1 | 2.66 | 2.59 | 0.24 | 0.62 |
-| spm_bpe (trained here) | 1k | 3.7 | 3.80 | 3.44 | 0.37 | 0.68 |
-| wordpiece (trained here) | 2k | 3.3 | 3.43 | 3.13 | 0.36 | 0.67 |
+| GPT-4o (`o200k`) | 200k | 2.7× | 1.77 | 3.05 | 0.25 | 100% |
+| Mistral `tekken` | 131k | 3.0× | 1.92 | 3.35 | 0.30 | 100% |
+| `sarvam-1` | 68k | 1.6× | 2.42 | 4.21 | 0.38 | 100% |
+| `ext_o200k-16000` (ours) | 216k | — | 1.25 | **2.41** | 0.22 | 100% |
+| `ext_tekken-16000` (ours) | 147k | — | 1.29 | **2.51** | 0.25 | 100% |
+| `pk_tekken_lex-16000` (phonokey v2) | 147k | — | 1.50 | 2.82 | **0.53** | 100% |
 
-What it shows:
+- **The token tax is real, and romanizing shifts the bottleneck.** GPT-4 pays 11.2× tokens on Telugu script vs 1.5× on Tenglish;
+  `sarvam-1` leads on Telugu script (1.6×) but is the most expensive on human-typed Tenglish (4.21 tok/word).
+- **Continued-BPE vocabulary extension** cuts Mistral `tekken` human-typing fertility from 3.35 → **2.51 tok/word** (+16k tokens,
+  100% lossless) and `gpt-4o` from 3.05 → **2.41 tok/word**, without altering base token IDs or Telugu script.
+- **`phonokey` v2** combines extended `tekken` with a lexicon-backed side channel: **2.82 tok/word**, **0.53** spelling consistency,
+  and **100%** exact round-trip recovery (outperforming base `tekken` and `sarvam-1` on all three metrics).
 
-- English-centric tokenizers spend 12 to 21 tokens on a Telugu-script word; Indic ones spend 2 to 3. In English letters the gap
-  closes: everyone spends about 3 to 4.
-- Every tokenizer is spelling-fragile: on raw text, two spellings of one word share only 24% to 55% of their subword tokens. Big Indic
-  vocabularies are the most fragile, because they memorise one spelling as a whole token.
-- The phonetic key nearly doubles consistency for every tokenizer and also cuts tokens per word by about 10%.
-- A 1k to 2k vocabulary trained on 205 sentences already matches GPT-2 on Tenglish. These trained numbers are a demo; the run
-  on the full 76-film corpus is next.
+### 2. Downstream small-LM test (25M GPT, 10 epochs, open data)
 
-**Lossless and robust (phonokey)**, human typing view, from [docs/PHONOKEY.md](docs/PHONOKEY.md):
+Training the same 6-layer GPT from scratch (`bench/lm_prep.py`, `bench/lm_train.py`, [results](docs/results/phase3/lm_results.json))
+shows bits per **original** character (BPC, lower is better) on held-out text:
 
-| tokenizer | tokens/word | consistency | exact text back |
+| tokenizer | params | Tenglish BPC | human-typing BPC |
 |---|---:|---:|---:|
-| spm_bpe-1000 | 3.80 | 0.37 | 100% |
-| spm_bpe-1000 + phonetic key | 3.44 | 0.68 | 11% |
-| **phonokey-1000** | 4.12 | **0.68** | **100%** |
+| `spm_bpe-16k` | 16.8M | 1.17 | **3.17** |
+| `sarvam-1` | 15.2M | 1.17 | 3.32 |
+| `tekken+16k` | 27.8M | 1.18 | 3.35 |
+| `tekken` | 22.0M | **1.16** | 3.36 |
+| `gpt-4o` | 24.9M | 1.17 | 3.39 |
+| `phonokey-v2` | 30.2M | 1.30 | 4.04 |
 
-Robust like the key, lossless like raw BPE, for about 8% more tokens.
+Standard subword tokenizers converge to nearly identical downstream BPC despite large fertility differences, whereas `phonokey-v2`
+pays a predictability penalty from its explicit side-stream edit tokens.
 
-More: [quality metrics](docs/results/tokbench_public.md) (chars per token, unknown tokens, round-trip, vocabulary use, Rényi
-efficiency) and plots in [docs/plots/](docs/plots/).
+![Tokens per word against spelling consistency](docs/plots/tokbench_public_frontier.png)
+
+More: [open-data frontier study](docs/OPEN_BENCHMARK.md), [public-mode breakdown](docs/results/tokbench_public.md),
+and plots in [docs/plots/](docs/plots/).
 
 ## Try it
 
@@ -80,7 +91,9 @@ efficiency) and plots in [docs/plots/](docs/plots/).
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python bench/tokenizers.py --data public          # the full benchmark, a few minutes on a laptop
+python bench/tokenizers.py --data open            # IndicCMix + Dakshina open-data benchmark
 python bench/playground.py                        # live playground at http://localhost:8765
+python bench/lm_prep.py && python bench/lm_train.py data/public/lm out_lm   # small-LM BPC check
 python -m pytest tests/test_tokenizers.py
 ```
 
@@ -98,23 +111,21 @@ python bench/playground.py --mode corpus
 
 | path | what |
 |---|---|
-| [tlm/tokenizers/](tlm/tokenizers/) | registry, trained and pretrained tokenizers, preprocessors, metrics, report |
-| [tlm/tokenizers/phonokey.py](tlm/tokenizers/phonokey.py) | phonokey: lossless spelling-robust tokenizer ([docs](docs/PHONOKEY.md)) |
-| [bench/tokenizers.py](bench/tokenizers.py) | the benchmark (any tokenizers x preprocessors x views) |
-| [bench/playground.py](bench/playground.py) | live local playground |
+| [tlm/tokenizers/](tlm/tokenizers/) | registry, trained & pretrained tokenizers, continued BPE (`extend.py`), `phonokey.py`, metrics, report |
+| [bench/tokenizers.py](bench/tokenizers.py) | the benchmark CLI (tokenizers × preprocessors × views) |
+| [bench/lm_prep.py](bench/lm_prep.py), [bench/lm_train.py](bench/lm_train.py) | downstream small-LM BPC evaluation across lossless tokenizers |
+| [bench/xlit_train.py](bench/xlit_train.py), [bench/playground.py](bench/playground.py) | Roman-to-Telugu transliteration baseline and live local playground |
 | [configs/](configs/) | which tokenizers, vocabulary sizes and views to run |
 | [tlm/romanizer.py](tlm/romanizer.py), [tlm/textnorm.py](tlm/textnorm.py) | spelling-variant generator and phonetic key |
 | [docs/TOKENIZERS.md](docs/TOKENIZERS.md) | metrics, data modes, how to add a tokenizer |
+| [docs/OPEN_BENCHMARK.md](docs/OPEN_BENCHMARK.md) | open-data frontier tokenizer findings |
 | [docs/PIPELINE.md](docs/PIPELINE.md) | the original project: Tenglish normalizer and reply model built on this data |
 
 ## Next
 
-1. Run the benchmark on the full movie corpus and replace the demo numbers for the trained tokenizers.
-2. Look at what the phonetic key still misses. In the playground, six spellings of one sentence still give three different keys
-   (`ayyindy`, `ayyimdi`), so the rules need extending, ideally learned from the calibration data instead of written by hand.
-3. ~~Build a lossless spelling-robust tokenizer~~ done: [phonokey](docs/PHONOKEY.md). Next for it: measure side cost in bits,
-   interleave side pieces to drop position indices, and learn the spelling table from the full corpus.
-4. Check that better consistency gives a better model: train the same small model with each tokenizer and compare.
+1. Learn phonetic-key normalization rules directly from the calibration lexicon instead of hand-written rules.
+2. Interleave `phonokey` side pieces inline or predict them via a dedicated side head to remove the index overhead in LM training.
+3. Evaluate extended vocabularies on the full movie corpus once data export is ready.
 
 ## Author
 

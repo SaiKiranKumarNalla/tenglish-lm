@@ -1,4 +1,4 @@
-# Phase 1: how existing tokenizers handle Telugu, code-mixed Telugu and Tenglish
+# Open-data benchmark: how tokenizers handle Telugu, code-mixed Telugu and Tenglish
 
 **Data (open licences only):** 2,000 held-out IndicCMix Telugu sentences (MIT), each as English, Telugu script,
 code-mixed (Telugu script + English words) and Tenglish; 2,000 human-romanized Dakshina sentences and 1,500 Telugu
@@ -23,8 +23,8 @@ frontier tokenizers). Romanized Telugu is a gap even for India-focused tokenizer
 tokenizer (0.38).
 
 **4. Normalising spelling helps every tokenizer on both axes.** The phonetic key raises robustness to 0.52–0.61 and
-makes 40% of spelling pairs identical, while also *reducing* tokens per word. It is lossy, which is the open problem
-for Phase 2. Character/byte models are the most robust (0.77–0.79) but cost about 3x the tokens.
+makes 40% of spelling pairs identical, while also *reducing* tokens per word. It is lossy, which motivated
+the lossless [`phonokey`](PHONOKEY.md) design. Character/byte models are the most robust (0.77–0.79) but cost about 3x the tokens.
 
 ![trade-off](plots/tokbench_open_v1_tradeoff.png)
 
@@ -39,4 +39,4 @@ typing (Dakshina) takes 2.6–4.2. Evaluating only on LLM-generated text would m
 - spearindic was trained on IndicCMix, so only its human-typing numbers are trustworthy.
 - Llama 3.2, Gemma 3 and Aya are not yet included (gated licences). Speed (ms per 1k words) includes Python overhead.
 - Our own 8k BPE/Unigram are trained on IndicCMix train, so they are in-domain references, not fair competitors.
-- Not yet measured: bits per character with a small LM (Phase 3).
+- Downstream small-LM bits-per-character comparison across six lossless tokenizers: `bench/lm_prep.py`, `bench/lm_train.py`, and [results/phase3/lm_results.json](results/phase3/lm_results.json).
