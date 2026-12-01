@@ -1,5 +1,7 @@
 # tenglish-lm: a tokenizer study for romanized Telugu
 
+![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![Status](https://img.shields.io/badge/status-research%20%26%20learning-orange) ![Models](https://img.shields.io/badge/models-private-lightgrey)
+
 Many Telugu speakers type in English letters ("Tenglish"), and nobody spells the same way: `enti`, `yenti` and `anti` are
 all ఏంటి ("what"). This repo measures how tokenizers, the first step of every language model, cope with that.
 
@@ -10,7 +12,9 @@ wrapped with a text preprocessor, including this project's **phonetic key**, to 
 > Research and learning project. Not a product, not linked to any company named here. The movie corpus and trained
 > language models are private; everything needed for the public benchmark is in the repo.
 
-![Tokens per word against spelling consistency](docs/plots/tokbench_public_frontier.png)
+![Tenglish token tax across frontier tokenizers](docs/plots/tokbench_open_v1_tax.png)
+
+![Efficiency vs spelling robustness trade-off](docs/plots/tokbench_open_v1_tradeoff.png)
 
 ## Questions
 
@@ -80,7 +84,9 @@ shows bits per **original** character (BPC, lower is better) on held-out text:
 Standard subword tokenizers converge to nearly identical downstream BPC despite large fertility differences, whereas `phonokey-v2`
 pays a predictability penalty from its explicit side-stream edit tokens.
 
-![Tokens per word against spelling consistency](docs/plots/tokbench_public_frontier.png)
+![Tenglish token tax across frontier tokenizers](docs/plots/tokbench_open_v1_tax.png)
+
+![Efficiency vs spelling robustness trade-off](docs/plots/tokbench_open_v1_tradeoff.png)
 
 More: [open-data frontier study](docs/OPEN_BENCHMARK.md), [public-mode breakdown](docs/results/tokbench_public.md),
 and plots in [docs/plots/](docs/plots/).
@@ -119,7 +125,75 @@ python bench/playground.py --mode corpus
 | [tlm/romanizer.py](tlm/romanizer.py), [tlm/textnorm.py](tlm/textnorm.py) | spelling-variant generator and phonetic key |
 | [docs/TOKENIZERS.md](docs/TOKENIZERS.md) | metrics, data modes, how to add a tokenizer |
 | [docs/OPEN_BENCHMARK.md](docs/OPEN_BENCHMARK.md) | open-data frontier tokenizer findings |
-| [docs/PIPELINE.md](docs/PIPELINE.md) | the original project: Tenglish normalizer and reply model built on this data |
+| [docs/PIPELINE.md](docs/PIPELINE.md) | full write-up of the Tenglish normalizer and reply model below |
+
+---
+
+## Earlier pipeline: Tenglish spelling normalizer & reply model
+
+Before isolating tokenization, the project built a full 3-step Tenglish normalizer + reply model trained on the dialogue of 76 Telugu movies (full details in [docs/PIPELINE.md](docs/PIPELINE.md)):
+
+```text
+  1. READ            "enti ra intha late?"   →   ఏంటి రా ఇంత లేట్?      (fix spelling, write in Telugu)
+  2. THINK & REPLY   ఏంటి రా ఇంత లేట్?      →   "Sorry ra, traffic!"   (answer in spoken Telugu)
+  3. SHOW            the reply in Telugu, or in English letters via the calibrated romanizer
+```
+
+| Part | What it does | Implementation |
+|---|---|---|
+| **Spelling normalizer** (step 1) | reads messy English-letter text and writes proper Telugu | 7.6M-parameter seq2seq neural network trained from scratch |
+| **Reply model** (step 2) | writes conversational replies | *sarvam-1* (2.5B) + 24M LoRA parameters fine-tuned on movie dialogue |
+| **English detector** | spots English words like `exam` so they are left in English | character n-gram language ID ([`tlm/langid.py`](tlm/langid.py)) |
+| **Romanizer & phonetic key** | makes realistic synthetic spellings and collapses spelling variants | calibrated rules ([`tlm/romanizer.py`](tlm/romanizer.py), [`tlm/textnorm.py`](tlm/textnorm.py)) |
+
+### 1. Reading test: normalizing Tenglish to Telugu (300 real Dakshina sentences)
+
+The 7.6M normalizer gets **6.5 words out of 10** exact on real human typing, and the calibrated romanizer reproduces **76%** of the spellings people actually use.
+
+![How well each model reads Tenglish](docs/plots/simple_reading_test.png)
+
+**Real examples and typical mistakes:**
+
+| Typed in English letters | Correct Telugu | Our 7.6M model wrote | Result |
+|---|---|---|---|
+| `tandri muggurikee samaanangaa aasti ichchi poyaadu` *(the father left his property equally to all three)* | తండ్రి ముగ్గురికీ సమానంగా ఆస్తి ఇచ్చి పోయాడు | తండ్రి ముగ్గురికీ సమానంగా ఆస్తి ఇచ్చి పోయాడు | ✅ every word right |
+| `weekend lo goa trip plan cheddama bro?` | — | వీకెండ్ లో goa ట్రిప్ ప్లాన్ చేద్దామా bro? | ✅ Telugu fixed, English kept |
+| `idi poortigaa nivaasa pradhaanamayina peta` *(this is a fully residential neighbourhood)* | … ప్రధానమయిన **పేట** | … ప్రధానమయిన **పెట్టాను** *("I put")* | ❌ guessed a common movie word instead of "neighbourhood" |
+| `nuvvu eppudu ilaage chestav, naaku chiraku vastundi` *(you always do this, it irritates me)* | … నాకు **చిరాకు** వస్తుంది | … నాకు **చీరకు** వస్తుంది | ❌ "irritation" became "saree" |
+| `nanna, nenu exam lo fail ayyanu` *(dad, I failed the exam)* | … **ఫెయిల్** అయ్యాను | … **ఫైల్** అయ్యాను | ❌ "fail" became "file" |
+| `asialo muslimlu adhikangaa vunna desaale ekkuva` | **ఆసియా**లో … | **అసియా**లో … | ❌ long vowel lost in romanized input |
+
+| Evaluated model | Words right, out of 10 |
+|---|---|
+| **Ours (7.6M from scratch)** | **6.5** |
+| Claude Haiku 5.5 | 7.9 |
+| Claude Sonnet 5.5 | 8.2 |
+| Gemini 3.8 Flash | 8.4 |
+| Claude Opus 5.5 | 8.7 |
+
+All 300 test sentences side by side: [docs/eval/normalization_examples.md](docs/eval/normalization_examples.md).
+
+### 2. Reply model: small fine-tuned 2.5B model vs. base and frontier models
+
+Fine-tuning `sarvam-1` (2.5B + 24M LoRA) beats the untrained base model **85–95%** of the time across two blind judges (Claude & Gemini on 150 movie scenes and 20 everyday messages). On the strict full-reply sense check ("is the whole reply sensible?"), the fine-tuned 2.5B model improves from **0/20 → 5/20** everyday messages and **9/150 → 26/150 (17%)** movie scenes (compared with **68/150 (45%)** for the original movie subtitle lines themselves, and **20/20** / **142/150 (95%)** for frontier models).
+
+![Reply matchups](docs/plots/simple_reply_matchups.png)
+
+**Real side-by-side replies:**
+
+| Message | Our 2.5B fine-tuned model | Frontier reference (Claude) | Takeaway |
+|---|---|---|---|
+| `repu movie ki veldama?` *(shall we go to a movie tomorrow?)* | సరే రేయ్ *(sure, man)* | సరే, వెళ్దాం! ఏ మూవీ? ఏ షోకి? *(sure, let's go! which movie? which show?)* | ✅ both good; frontier is more natural |
+| `biryani tinadaniki ekkadiki veldam?` *(where shall we go for biryani?)* | నేను కూడా వస్తాను *(I'll come too)* | పారడైజ్ కి వెళ్దాం రా, లేదంటే బావర్చి *(let's go to Paradise, or else Bawarchi)* | 🟡 ours is grammatical but misses the question |
+| `nuvvu gym ki velthunnava leka selfie kosam veltunnava?` *(going to the gym, or just for selfies?)* | ఈరోజు నేను gym లో ఉన్నాను *(I'm at the gym today)* | రెండింటికీ రా! సెల్ఫీ లేకపోతే వర్కౌట్ చేశానని ఎవరు నమ్ముతారు? *(both! without a selfie, who'd believe I worked out?)* | 🟡 ours is on-topic but misses the joke |
+| `sorry ra, traffic lo stuck ayya` *(sorry, stuck in traffic)* | నమస్కారం మా బాబు నాన్నగారు బాగున్నారా? … *(hello, is your father well? …)* | పర్లేదు రా, నెమ్మదిగా రా. నేను వెయిట్ చేస్తా. *(no problem, take your time, I'll wait)* | ❌ ours goes off-topic |
+| `nanna, nenu exam lo fail ayyanu` *(dad, I failed the exam)* | అది కాకపోతే నువ్వు నన్ను ఎలా చూస్తావు? … *(if not that, how will you see me? …)* | పర్లేదు రా, బాధపడకు. ఈసారి బాగా చదువు, తప్పకుండా పాస్ అవుతావ్. *(it's okay, don't worry; study well next time)* | ❌ ours fails to respond to context |
+
+### See it for yourself & full docs
+
+- **Real conversation examples:** [docs/eval/SHOWCASE.md](docs/eval/SHOWCASE.md) (20 everyday messages × 6 models) · [docs/eval/replies_movie_sample.md](docs/eval/replies_movie_sample.md) (50 held-out movie scenes)
+- **Quickstart demo:** `python examples/quickstart.py` (one sentence typed 6 ways and normalized)
+- **Technical reports:** [docs/PIPELINE.md](docs/PIPELINE.md) · [docs/RESULTS.md](docs/RESULTS.md) · [docs/STAGES.md](docs/STAGES.md) · [docs/MODELS.md](docs/MODELS.md) · [docs/DATA_CARD.md](docs/DATA_CARD.md) · [docs/ROMANIZATION.md](docs/ROMANIZATION.md) · [docs/eval/README.md](docs/eval/README.md)
 
 ## Next
 
